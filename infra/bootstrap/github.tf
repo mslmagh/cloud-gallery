@@ -1,3 +1,11 @@
+data "github_user" "owner" {
+  username = var.github_owner
+}
+
+data "github_repository" "this" {
+  name = var.github_repo
+}
+
 # Identifiers the workflows need. None of them is a secret: access is granted
 # by the OIDC trust, not by knowing these values.
 locals {

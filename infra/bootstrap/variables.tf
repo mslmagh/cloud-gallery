@@ -56,11 +56,16 @@ locals {
   project     = "cloudgallery"
   github_repo = "${var.github_owner}/${var.github_repo}"
 
+  # GitHub issues the "immutable" subject format for this repository: owner
+  # and repository are followed by their numeric IDs, so a renamed or
+  # re-created repository with the same name cannot reuse the trust.
+  github_subject_prefix = "repo:${var.github_owner}@${data.github_user.owner.id}/${var.github_repo}@${data.github_repository.this.repo_id}"
+
   # Only these two triggers may assume the cloud identities: a push to main
   # (deploy) and a pull request (plan).
   github_subjects = {
-    main = "repo:${local.github_repo}:ref:refs/heads/main"
-    pr   = "repo:${local.github_repo}:pull_request"
+    main = "${local.github_subject_prefix}:ref:refs/heads/main"
+    pr   = "${local.github_subject_prefix}:pull_request"
   }
 
   tags = {
