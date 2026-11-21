@@ -21,6 +21,10 @@ terraform {
       source  = "hashicorp/random"
       version = "~> 3.6"
     }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.12"
+    }
   }
 }
 
@@ -115,6 +119,11 @@ resource "azurerm_static_web_app" "web" {
   sku_tier            = "Free"
   sku_size            = "Free"
   tags                = local.tags
+
+  # Written by the deploy action on every upload, not managed here.
+  lifecycle {
+    ignore_changes = [repository_url, repository_branch]
+  }
 }
 
 # --------------------------------------------------------- authentication ----
@@ -148,10 +157,13 @@ resource "azuread_application" "app" {
     ]
   }
 
-  # Managed by azuread_application_identifier_uri below (it needs the client
-  # ID, which only exists after creation).
+  # identifier_uris: managed by azuread_application_identifier_uri below (it
+  # needs the client ID, which only exists after creation).
+  # owners: set once by whoever creates the app (the pipeline). A local run
+  # must not replace them, or the pipeline loses its Graph permission
+  # (Application.ReadWrite.OwnedBy) over this app.
   lifecycle {
-    ignore_changes = [identifier_uris]
+    ignore_changes = [identifier_uris, owners]
   }
 }
 
@@ -163,6 +175,10 @@ resource "azuread_application_identifier_uri" "app" {
 resource "azuread_service_principal" "app" {
   client_id = azuread_application.app.client_id
   owners    = [data.azuread_client_config.current.object_id]
+
+  lifecycle {
+    ignore_changes = [owners]
+  }
 }
 
 # ---------------------------------------------------------------- secrets ----
@@ -211,8 +227,15 @@ resource "azurerm_linux_web_app" "api" {
   tags                = local.tags
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.api.id]
   }
+
+  key_vault_reference_identity_id = azurerm_user_assigned_identity.api.id
+
+  # The Key Vault references are resolved when the app starts and a failure
+  # is cached, so the app must not exist before its vault access is live.
+  depends_on = [time_sleep.api_vault_access]
 
   site_config {
     # The free plan does not support always-on.
@@ -240,10 +263,25 @@ resource "azurerm_linux_web_app" "api" {
   }
 }
 
+# A user-assigned identity (instead of the app's system identity) can be
+# granted vault access before the app is created.
+resource "azurerm_user_assigned_identity" "api" {
+  name                = "id-${local.project}-api"
+  resource_group_name = data.azurerm_resource_group.app.name
+  location            = var.location
+  tags                = local.tags
+}
+
 resource "azurerm_role_assignment" "api_reads_secrets" {
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Secrets User"
-  principal_id         = azurerm_linux_web_app.api.identity[0].principal_id
+  principal_id         = azurerm_user_assigned_identity.api.principal_id
+}
+
+# Azure RBAC assignments take a while to propagate.
+resource "time_sleep" "api_vault_access" {
+  create_duration = "120s"
+  depends_on      = [azurerm_role_assignment.api_reads_secrets]
 }
 
 # ---------------------------------------------------------------- outputs ----
