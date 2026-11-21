@@ -1,0 +1,118 @@
+name: Pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # OIDC: no cloud credentials are stored in GitHub
+  pull-requests: write # to post the plan as a comment
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+  TF_VAR_aws_state_bucket: ${{ vars.TFSTATE_BUCKET }}
+  TF_VAR_location: ${{ vars.AZURE_LOCATION }}
+  TF_VAR_resource_group_name: ${{ vars.APP_RESOURCE_GROUP }}
+
+jobs:
+  checks:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build API
+        run: dotnet build app/api -c Release -warnaserror
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - name: Build front end
+        working-directory: app/web
+        env:
+          VITE_API_BASE_URL: https://example.invalid
+          VITE_TENANT_ID: check
+          VITE_CLIENT_ID: check
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test thumbnail function
+        run: |
+          pip install --quiet -r app/thumbnailer/requirements.txt pytest
+          pytest app/thumbnailer -q
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ~1.17.0
+      - name: Terraform format
+        run: terraform fmt -check -recursive infra
+
+  plan:
+    name: Terraform plan
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Package thumbnail function
+        run: python scripts/build_thumbnailer.py
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ~1.17.0
+          terraform_wrapper: false
+
+      - name: Plan AWS
+        working-directory: infra/aws
+        run: |
+          terraform init -backend-config="bucket=${{ vars.TFSTATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform validate
+          terraform plan -no-color -lock-timeout=5m | tee "$RUNNER_TEMP/aws.txt"
+
+      - name: Plan Azure
+        working-directory: infra/azure
+        run: |
+          terraform init -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE }}"
+          terraform validate
+          terraform plan -no-color -lock-timeout=5m | tee "$RUNNER_TEMP/azure.txt"
+
+      - name: Publish plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            for cloud in aws azure; do
+              echo "### Terraform plan: $cloud"
+              echo '```'
+              # The refresh lines are noise; keep the part from the first change on.
+              grep -v -E 'Refreshing state|Reading\.\.\.|Read complete' "$RUNNER_TEMP/$cloud.txt" | tail -n 150
+              echo '```'
+            done
+          } > "$RUNNER_TEMP/plan.md"
+          cat "$RUNNER_TEMP/plan.md" >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file "$RUNNER_TEMP/plan.md"

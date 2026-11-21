@@ -1,0 +1,38 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*_override.tf
+*.tfplan
+crash.log
+infra/**/.build/
+
+# .NET
+bin/
+obj/
+publish/
+
+# Node
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+.pytest_cache/
+app/thumbnailer/build/
+
+# OS / IDE
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+
+# Unrelated homework files kept in this folder
+/cleanup.ps1
+/deploy.ps1
+/hw1-aws.yaml

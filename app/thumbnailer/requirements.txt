@@ -1,0 +1,2 @@
+# Packaged into the Lambda zip. boto3 is provided by the Lambda runtime.
+pillow==11.3.0
