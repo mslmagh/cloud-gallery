@@ -10,6 +10,9 @@
     <PackageReference Include="AWSSDK.DynamoDBv2" Version="4.1.0.3" />
     <PackageReference Include="AWSSDK.S3" Version="4.1.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- Pinned above the version JwtBearer pulls in, which has a high severity advisory
+         (GHSA-jhxf-6qff-p2jg). Remove once JwtBearer depends on a patched one. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
