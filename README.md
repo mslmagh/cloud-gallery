@@ -70,7 +70,7 @@ There are no secrets in the repository. The only real secret is the AWS access k
 
 ## Analytics
 
-The front end sends three custom events: `upload_photo`, `delete_photo` and `login`. The measurement ID is set with `ga_measurement_id` in the bootstrap variables, which ends up in the `GA_MEASUREMENT_ID` repository variable. If it is empty, analytics stays off.
+The front end sends three custom events: `upload_photo`, `delete_photo` and `login`. The measurement ID comes from the `GA_MEASUREMENT_ID` repository variable, which I added with `gh variable set`. The bootstrap stack can manage it too through `ga_measurement_id`, but I left that empty. Without the variable, analytics stays off.
 
 ## Deploying it
 
@@ -106,6 +106,7 @@ Run the `Destroy` workflow from the Actions tab and type `destroy` to confirm. I
 
 - The Azure subscription, the AWS account and the GitHub repository, which have to exist before Terraform can do anything.
 - The Google Analytics property. It is outside both cloud providers and its terms have to be accepted in the browser.
+- The `GA_MEASUREMENT_ID` repository variable. It only holds the ID of that property, so I added it directly.
 - The first run of the bootstrap stack, from my own machine. It is still Terraform, just not run by the pipeline.
 
 ## Cost
