@@ -122,7 +122,11 @@ Both clouds have a 5 USD monthly budget alert.
 
 I expect the total to stay under 0.50 USD a month, far below the 30 USD limit of the assignment.
 
-Actual cost: screenshot to be added.
+Actual cost on 12 December 2026: the AWS bill for December is 0.00 USD, and Azure cost analysis for `rg-cloudgallery` shows less than 0.01 USD.
+
+![AWS bill for December](docs/cost-aws.png)
+
+![Azure cost analysis for rg-cloudgallery](docs/cost-azure.png)
 
 ## Known limitations
 
@@ -134,8 +138,8 @@ Actual cost: screenshot to be added.
 
 ## Demo video
 
-Link: to be added.
+https://youtu.be/cU31fj6QkLY
 
 ## Contributions
 
-This is a one-person project. Müslüm did the application, the Terraform code, the pipelines and this documentation.
+This is a one-person project. Müslüm Agah (student number 20210808042) did the application, the Terraform code, the pipelines and this documentation.
