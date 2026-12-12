@@ -138,4 +138,4 @@ Link: to be added.
 
 ## Contributions
 
-This is a one-person project. Müslüm did the application, the Terraform code, the pipelines and this documentation, using Claude Code as an AI assistant.
+This is a one-person project. Müslüm did the application, the Terraform code, the pipelines and this documentation.
